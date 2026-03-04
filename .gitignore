@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.benchmarks/
+agent_service.db
+.env
+venv/
+/venv
+venv
+secrets/

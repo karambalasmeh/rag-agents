@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Normalization Engine — Knowledge Service</title>
+  <style>
+    /* ── Reset & base ─────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:         #0f1117;
+      --surface:    #1a1d27;
+      --surface2:   #22263a;
+      --border:     #2e3350;
+      --accent:     #4f8ef7;
+      --accent2:    #7c5cfc;
+      --green:      #22d3a0;
+      --yellow:     #f5c842;
+      --red:        #f25f5c;
+      --text:       #e4e8f5;
+      --text-dim:   #7b84a3;
+      --radius:     10px;
+      --font:       'Segoe UI', system-ui, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      min-height: 100vh;
+      padding: 32px 24px;
+    }
+
+    /* ── Layout ───────────────────────────────────────────────────────── */
+    .app {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* ── Header ───────────────────────────────────────────────────────── */
+    header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .logo {
+      width: 44px; height: 44px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+    }
+    header h1 { font-size: 1.45rem; font-weight: 700; }
+    header p  { font-size: 0.82rem; color: var(--text-dim); margin-top: 2px; }
+
+    /* ── Card ─────────────────────────────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+    }
+    .card-title {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--text-dim);
+      margin-bottom: 16px;
+    }
+
+    /* ── Controls ─────────────────────────────────────────────────────── */
+    .controls {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: flex-end;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+      min-width: 200px;
+    }
+    label {
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      font-weight: 500;
+    }
+    select {
+      background: var(--surface2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      font-family: var(--font);
+      cursor: pointer;
+      outline: none;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%237b84a3' viewBox='0 0 16 16'%3E%3Cpath d='M7.247 11.14L2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 14px center;
+      padding-right: 36px;
+      transition: border-color .2s;
+    }
+    select:focus { border-color: var(--accent); }
+    select:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    input[type=text] {
+      background: var(--surface2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.85rem;
+      font-family: 'Consolas', 'Courier New', monospace;
+      outline: none;
+      width: 100%;
+      transition: border-color .2s;
+    }
+    input[type=text]::placeholder { color: var(--text-dim); }
+    input[type=text]:focus { border-color: var(--accent); }
+    input[type=text]:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .dir-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 600px) { .dir-row { grid-template-columns: 1fr; } }
+
+    .dir-hint {
+      font-size: 0.72rem;
+      color: var(--text-dim);
+      margin-top: 4px;
+    }
+
+    .badge-saved {
+      background: rgba(34,211,160,.12);
+      color: var(--green);
+      font-size: 0.68rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+
+    button {
+      padding: 10px 28px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      font-family: var(--font);
+      cursor: pointer;
+      transition: opacity .2s, transform .1s;
+      white-space: nowrap;
+    }
+    button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-start {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+    }
+    .btn-stop {
+      background: var(--surface2);
+      color: var(--red);
+      border: 1px solid var(--red);
+    }
+    .btn-clear {
+      background: var(--surface2);
+      color: var(--text-dim);
+      border: 1px solid var(--border);
+    }
+
+    /* ── Progress ─────────────────────────────────────────────────────── */
+    .progress-section { display: flex; flex-direction: column; gap: 10px; }
+
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.83rem;
+    }
+    .progress-label { font-weight: 600; }
+    .progress-stats { color: var(--text-dim); }
+
+    .progress-track {
+      height: 10px;
+      background: var(--surface2);
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      transition: width .35s ease;
+      width: 0%;
+    }
+    .progress-fill.done {
+      background: linear-gradient(90deg, var(--green), #1aab80);
+    }
+    .progress-fill.error-fill {
+      background: linear-gradient(90deg, var(--red), #c04040);
+    }
+
+    /* ── Summary pills ────────────────────────────────────────────────── */
+    .summary {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 5px 16px;
+      font-size: 0.8rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pill-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+    }
+    .pill-dot.green  { background: var(--green); }
+    .pill-dot.red    { background: var(--red); }
+    .pill-dot.yellow { background: var(--yellow); }
+    .pill-dot.blue   { background: var(--accent); }
+
+    /* ── File log ─────────────────────────────────────────────────────── */
+    .log-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .log-scroll {
+      max-height: 380px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding-right: 4px;
+    }
+    .log-scroll::-webkit-scrollbar { width: 4px; }
+    .log-scroll::-webkit-scrollbar-track { background: transparent; }
+    .log-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .log-row {
+      display: grid;
+      grid-template-columns: 22px 1fr auto auto;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      background: var(--surface2);
+      border-radius: 7px;
+      border: 1px solid transparent;
+      font-size: 0.82rem;
+      animation: fadeIn .2s ease;
+    }
+    .log-row.ok    { border-color: rgba(34,211,160,.18); }
+    .log-row.error { border-color: rgba(242,95,92,.25); background: rgba(242,95,92,.06); }
+    .log-row.ministry-header {
+      background: rgba(79,142,247,.08);
+      border-color: rgba(79,142,247,.25);
+      font-weight: 600;
+      color: var(--accent);
+      grid-template-columns: 22px 1fr;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .log-icon { font-size: 14px; text-align: center; }
+    .log-name {
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 0.78rem;
+    }
+    .log-badge {
+      font-size: 0.7rem;
+      padding: 2px 8px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+    .badge-content  { background: rgba(79,142,247,.18); color: var(--accent); }
+    .badge-use_case { background: rgba(124,92,252,.18); color: #a78bfa; }
+    .badge-error    { background: rgba(242,95,92,.18);  color: var(--red); }
+    .badge-ar   { background: rgba(34,211,160,.15); color: var(--green); }
+    .badge-en   { background: rgba(245,200,66,.15); color: var(--yellow); }
+    .badge-mixed{ background: rgba(79,142,247,.12); color: var(--text-dim); }
+
+    .log-meta { color: var(--text-dim); font-size: 0.72rem; white-space: nowrap; }
+
+    /* ── Empty state ──────────────────────────────────────────────────── */
+    .empty-state {
+      text-align: center;
+      padding: 48px 24px;
+      color: var(--text-dim);
+    }
+    .empty-state .big { font-size: 2.5rem; margin-bottom: 10px; }
+    .empty-state p   { font-size: 0.88rem; }
+
+    /* ── Status bar ───────────────────────────────────────────────────── */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      padding: 4px 0;
+    }
+    .status-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--text-dim);
+    }
+    .status-dot.running { background: var(--accent); animation: pulse 1.2s infinite; }
+    .status-dot.done    { background: var(--green); }
+    .status-dot.error   { background: var(--red); }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.3; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">🧠</div>
+    <div>
+      <h1>Normalization Engine</h1>
+      <p>Knowledge Engine Service — Module 3</p>
+    </div>
+    <a href="/chunk/ui" style="margin-left:auto;font-size:0.78rem;color:var(--text-dim);text-decoration:none;border:1px solid var(--border);padding:6px 14px;border-radius:8px;white-space:nowrap;transition:border-color .2s,color .2s" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text-dim)'">Chunking →</a>
+  </header>
+
+  <!-- Controls card -->
+  <div class="card">
+    <div class="card-title">Configure &amp; Run</div>
+
+    <!-- Directory paths -->
+    <div class="dir-row">
+      <div class="field">
+        <label for="inputDir">📂 Input Directory</label>
+        <input type="text" id="inputDir"
+          placeholder="Default: docs/Minsitries Data"
+          title="Absolute path to the folder containing ministry sub-folders" />
+        <div class="dir-hint">Leave empty to use the built-in default path.</div>
+      </div>
+      <div class="field">
+        <label for="outputDir">💾 Output Directory  <span style="color:var(--text-dim);font-weight:400">(optional)</span></label>
+        <input type="text" id="outputDir"
+          placeholder="e.g. C:/output/normalized"
+          title="Where to save .json files. Leave empty to skip saving." />
+        <div class="dir-hint">One JSON per file, organized by ministry sub-folder.</div>
+      </div>
+    </div>
+
+    <!-- Ministry + action buttons -->
+    <div class="controls">
+      <div class="field">
+        <label for="ministrySelect">Ministry</label>
+        <select id="ministrySelect">
+          <option value="all">🗂 All Ministries</option>
+        </select>
+      </div>
+      <button class="btn-start" id="btnStart" onclick="startProcess()">▶ Start</button>
+      <button class="btn-stop"  id="btnStop"  onclick="stopProcess()" disabled>⏹ Stop</button>
+      <button class="btn-clear" id="btnClear" onclick="clearLog()">✕ Clear</button>
+    </div>
+  </div>
+
+  <!-- Progress card -->
+  <div class="card" id="progressCard" style="display:none">
+    <div class="card-title">Progress</div>
+    <div class="progress-section">
+      <div class="progress-header">
+        <span class="progress-label" id="progressLabel">Starting…</span>
+        <span class="progress-stats" id="progressStats">0 / 0</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+      <div class="summary" id="summaryPills" style="display:none">
+        <div class="pill"><span class="pill-dot green"></span><span id="pillOk">0 OK</span></div>
+        <div class="pill"><span class="pill-dot red"></span><span id="pillFail">0 Failed</span></div>
+        <div class="pill"><span class="pill-dot blue"></span><span id="pillSections">0 Sections</span></div>
+        <div class="pill"><span class="pill-dot yellow"></span><span id="pillTime">0s</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Log card -->
+  <div class="card">
+    <div class="log-header">
+      <div class="card-title" style="margin-bottom:0">File Log</div>
+      <div class="status-bar">
+        <div class="status-dot" id="statusDot"></div>
+        <span id="statusText">Ready</span>
+      </div>
+    </div>
+    <div class="log-scroll" id="logScroll">
+      <div class="empty-state" id="emptyState">
+        <div class="big">📂</div>
+        <p>Select a ministry and press <strong>Start</strong> to begin normalization.</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  let evtSource = null;
+  let filesProcessed = 0;
+  let totalFiles = 0;
+  let okCount = 0;
+  let failCount = 0;
+  let totalSections = 0;
+  let startTime = null;
+
+  // ── Load ministries on boot / when input_dir changes ─────────────────
+  async function loadMinistries() {
+    const inputDir = document.getElementById('inputDir').value.trim();
+    const url = inputDir
+      ? `/ui/ministries?input_dir=${encodeURIComponent(inputDir)}`
+      : '/ui/ministries';
+    try {
+      const res = await fetch(url);
+      const data = await res.json();
+      const sel = document.getElementById('ministrySelect');
+      // Keep the "All" option, replace the rest
+      while (sel.options.length > 1) sel.remove(1);
+      data.ministries.forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m.slug;
+        const icon = m.exists ? '🏛' : '⚠️';
+        opt.textContent = `${icon} ${m.label}`;
+        if (!m.exists) opt.disabled = true;
+        sel.appendChild(opt);
+      });
+      // Show resolved input dir as placeholder hint
+      if (data.input_dir) {
+        document.getElementById('inputDir').placeholder = data.input_dir;
+      }
+    } catch(e) {
+      console.warn('Could not load ministry list:', e);
+    }
+  }
+  loadMinistries();
+  // Reload ministry list when user changes input dir
+  document.getElementById('inputDir').addEventListener('change', loadMinistries);
+
+  // ── Start ──────────────────────────────────────────────────────────────
+  function startProcess() {
+    if (evtSource) { evtSource.close(); evtSource = null; }
+
+    const slug      = document.getElementById('ministrySelect').value;
+    const inputDir  = document.getElementById('inputDir').value.trim();
+    const outputDir = document.getElementById('outputDir').value.trim();
+    clearLog(false);
+    resetCounters();
+    startTime = Date.now();
+
+    setStatus('running', 'Connecting…');
+    setButtons(true);
+    document.getElementById('progressCard').style.display = 'block';
+    document.getElementById('summaryPills').style.display = 'none';
+    setProgress(0, 0, 'Starting…');
+
+    const params = new URLSearchParams({ ministry_slug: slug });
+    if (inputDir)  params.set('input_dir',  inputDir);
+    if (outputDir) params.set('output_dir', outputDir);
+    evtSource = new EventSource(`/ui/stream?${params.toString()}`);
+
+    evtSource.onmessage = (e) => {
+      const ev = JSON.parse(e.data);
+      handleEvent(ev);
+    };
+
+    evtSource.onerror = () => {
+      setStatus('error', 'Connection error');
+      setButtons(false);
+      if (evtSource) { evtSource.close(); evtSource = null; }
+    };
+  }
+
+  // ── Stop ───────────────────────────────────────────────────────────────
+  function stopProcess() {
+    if (evtSource) { evtSource.close(); evtSource = null; }
+    setStatus('error', 'Stopped by user');
+    setButtons(false);
+    appendLog({ type: 'system', message: '⏹ Process stopped by user.' });
+  }
+
+  // ── Event handler ──────────────────────────────────────────────────────
+  function handleEvent(ev) {
+    switch (ev.type) {
+
+      case 'start':
+        totalFiles = ev.total;
+        setStatus('running', `Processing: ${ev.ministry}`);
+        setProgress(0, ev.total, ev.ministry);
+        break;
+
+      case 'all_start':
+        totalFiles = ev.total_files;
+        setStatus('running', `Processing all ${ev.total_ministries} ministries…`);
+        setProgress(0, ev.total_files, `0 / ${ev.total_ministries} ministries`);
+        break;
+
+      case 'ministry_start':
+        appendMinistryHeader(ev.ministry, ev.index, ev.total_ministries);
+        setStatus('running', `Ministry ${ev.index}/${ev.total_ministries}: ${ev.ministry}`);
+        break;
+
+      case 'ministry_done':
+        break;  // visual already updated per-file
+
+      case 'file':
+        filesProcessed++;
+        if (ev.status === 'ok') {
+          okCount++;
+          totalSections += (ev.sections || 0);
+        } else {
+          failCount++;
+        }
+        appendFileRow(ev);
+        setProgress(filesProcessed, totalFiles,
+          totalFiles ? `${filesProcessed} / ${totalFiles} files` : ev.file);
+        updateSummaryPills();
+        autoscroll();
+        break;
+
+      case 'done':
+        const elapsed = Math.round((Date.now() - startTime) / 100) / 10;
+        document.getElementById('pillTime').textContent = `${ev.duration}s`;
+        document.getElementById('summaryPills').style.display = 'flex';
+        document.getElementById('progressFill').classList.add('done');
+        setProgress(filesProcessed, totalFiles, 'Done ✓');
+        setStatus('done', `Finished in ${ev.duration}s — ${ev.successful} OK, ${ev.failed} failed`);
+        if (evtSource) { evtSource.close(); evtSource = null; }
+        setButtons(false);
+        break;
+
+      case 'all_done':
+        document.getElementById('summaryPills').style.display = 'flex';
+        document.getElementById('progressFill').classList.add('done');
+        setProgress(filesProcessed, totalFiles, 'All ministries done ✓');
+        setStatus('done', `All done — ${okCount} OK, ${failCount} failed`);
+        if (evtSource) { evtSource.close(); evtSource = null; }
+        setButtons(false);
+        break;
+
+      case 'error':
+        setStatus('error', ev.message || 'Unknown error');
+        appendLog({ type: 'system', message: '❌ ' + (ev.message || 'Error') });
+        if (evtSource) { evtSource.close(); evtSource = null; }
+        setButtons(false);
+        break;
+    }
+  }
+
+  // ── DOM helpers ────────────────────────────────────────────────────────
+  function appendMinistryHeader(name, idx, total) {
+    const log = document.getElementById('logScroll');
+    hideEmpty();
+    const row = document.createElement('div');
+    row.className = 'log-row ministry-header';
+    row.innerHTML = `
+      <span class="log-icon">🏛</span>
+      <span>${idx}/${total} — ${name}</span>
+    `;
+    log.appendChild(row);
+  }
+
+  function appendFileRow(ev) {
+    const log = document.getElementById('logScroll');
+    hideEmpty();
+
+    const icon = ev.status === 'ok' ? '✅' : '❌';
+    const docBadge = ev.doc_type === 'use_case'
+      ? '<span class="log-badge badge-use_case">use_case</span>'
+      : '<span class="log-badge badge-content">content</span>';
+
+    const langBadge = {
+      ar: '<span class="log-badge badge-ar">ar</span>',
+      en: '<span class="log-badge badge-en">en</span>',
+      mixed: '<span class="log-badge badge-mixed">mixed</span>',
+    }[ev.language] || '';
+
+    const savedBadge = ev.saved_to
+      ? '<span class="log-badge badge-saved">💾 saved</span>'
+      : '';
+
+    const meta = ev.status === 'ok'
+      ? `${ev.sections} sections · ${(ev.clean_chars/1000).toFixed(1)}k chars`
+      : ev.error || 'error';
+
+    const row = document.createElement('div');
+    row.className = `log-row ${ev.status}`;
+    if (ev.saved_to) row.title = `Saved to: ${ev.saved_to}`;
+    row.innerHTML = `
+      <span class="log-icon">${icon}</span>
+      <span class="log-name" title="${ev.file}">${ev.file}</span>
+      <span>${docBadge} ${langBadge} ${savedBadge}</span>
+      <span class="log-meta">${meta}</span>
+    `;
+    log.appendChild(row);
+  }
+
+  function appendLog({ message }) {
+    const log = document.getElementById('logScroll');
+    hideEmpty();
+    const row = document.createElement('div');
+    row.className = 'log-row';
+    row.style.color = 'var(--text-dim)';
+    row.style.gridTemplateColumns = '1fr';
+    row.style.fontStyle = 'italic';
+    row.textContent = message;
+    log.appendChild(row);
+  }
+
+  function hideEmpty() {
+    const e = document.getElementById('emptyState');
+    if (e) e.style.display = 'none';
+  }
+
+  function setProgress(current, total, label) {
+    const pct = total ? Math.round((current / total) * 100) : 0;
+    document.getElementById('progressFill').style.width = `${pct}%`;
+    document.getElementById('progressLabel').textContent = label || '';
+    document.getElementById('progressStats').textContent = total ? `${current} / ${total}` : '';
+  }
+
+  function updateSummaryPills() {
+    document.getElementById('pillOk').textContent = `${okCount} OK`;
+    document.getElementById('pillFail').textContent = `${failCount} Failed`;
+    document.getElementById('pillSections').textContent = `${totalSections.toLocaleString()} Sections`;
+  }
+
+  function setStatus(state, text) {
+    const dot = document.getElementById('statusDot');
+    dot.className = 'status-dot ' + state;
+    document.getElementById('statusText').textContent = text;
+  }
+
+  function setButtons(running) {
+    document.getElementById('btnStart').disabled = running;
+    document.getElementById('btnStop').disabled  = !running;
+    document.getElementById('ministrySelect').disabled = running;
+    document.getElementById('inputDir').disabled  = running;
+    document.getElementById('outputDir').disabled = running;
+  }
+
+  function autoscroll() {
+    const log = document.getElementById('logScroll');
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function resetCounters() {
+    filesProcessed = totalFiles = okCount = failCount = totalSections = 0;
+    const fill = document.getElementById('progressFill');
+    fill.classList.remove('done', 'error-fill');
+  }
+
+  function clearLog(showEmpty = true) {
+    const log = document.getElementById('logScroll');
+    log.innerHTML = '';
+    if (showEmpty) {
+      log.innerHTML = `
+        <div class="empty-state" id="emptyState">
+          <div class="big">📂</div>
+          <p>Select a ministry and press <strong>Start</strong> to begin normalization.</p>
+        </div>`;
+      document.getElementById('progressCard').style.display = 'none';
+      setStatus('', 'Ready');
+    }
+    document.getElementById('summaryPills').style.display = 'none';
+    resetCounters();
+    updateSummaryPills();
+  }
+</script>
+</body>
+</html>

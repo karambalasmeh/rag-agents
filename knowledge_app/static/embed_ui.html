@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Embedding Engine — Government Tower</title>
+<style>
+  :root {
+    --bg: #0f1117; --surface: #1a1d27; --border: #2a2d3d;
+    --accent: #4f8ef7; --accent2: #7c3aed; --text: #e2e8f0;
+    --muted: #64748b; --success: #22c55e; --warn: #f59e0b;
+    --danger: #ef4444; --skip: #64748b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; }
+
+  .header {
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 18px 32px; display: flex; align-items: center; gap: 14px;
+  }
+  .header-icon { font-size: 28px; }
+  .header h1 { font-size: 20px; font-weight: 700; }
+  .header p { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .badge {
+    margin-left: auto; font-size: 11px; padding: 3px 10px;
+    border-radius: 20px; font-weight: 600;
+    background: #22c55e22; color: var(--success); border: 1px solid #22c55e44;
+  }
+
+  .main { max-width: 960px; margin: 32px auto; padding: 0 24px; }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 24px; margin-bottom: 20px;
+  }
+  .card-title { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 16px; }
+
+  .row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+  label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 6px; }
+  select, input[type=text] {
+    background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    border-radius: 8px; padding: 9px 14px; font-size: 14px; outline: none;
+    transition: border-color .2s;
+  }
+  select { min-width: 280px; }
+  select:focus, input:focus { border-color: var(--accent); }
+
+  .checkbox-row { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .checkbox-row input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+  .checkbox-row span { font-size: 13px; color: var(--text); }
+
+  .btn {
+    border: none; border-radius: 8px; padding: 9px 20px; font-size: 14px;
+    font-weight: 600; cursor: pointer; transition: opacity .2s, transform .1s;
+    white-space: nowrap;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-danger  { background: var(--danger); color: #fff; }
+  .btn-ghost   { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+
+  .progress-wrap { background: var(--bg); border-radius: 8px; height: 8px; overflow: hidden; margin: 16px 0; }
+  .progress-bar { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 8px; width: 0%; transition: width .3s ease; }
+
+  .stats { display: flex; gap: 12px; flex-wrap: wrap; }
+  .stat {
+    flex: 1; min-width: 120px; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 18px;
+  }
+  .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .stat-value { font-size: 26px; font-weight: 700; margin-top: 4px; }
+  .stat-indexed  .stat-value { color: var(--success); }
+  .stat-skipped  .stat-value { color: var(--skip); }
+  .stat-failed   .stat-value { color: var(--danger); }
+  .stat-total    .stat-value { color: var(--accent); }
+  .stat-time     .stat-value { color: var(--warn); }
+
+  .log-wrap {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+    height: 340px; overflow-y: auto; padding: 12px 14px; font-size: 12px;
+    font-family: 'Cascadia Code', 'Fira Code', monospace; line-height: 1.7;
+  }
+  .log-wrap::-webkit-scrollbar { width: 6px; }
+  .log-wrap::-webkit-scrollbar-track { background: transparent; }
+  .log-wrap::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  .log-entry { color: var(--muted); }
+  .log-start     { color: var(--accent); }
+  .log-file-done { color: var(--text); }
+  .log-done      { color: var(--success); font-weight: 600; }
+  .log-skip      { color: var(--skip); }
+  .log-error     { color: var(--danger); }
+  .log-offline   { color: var(--warn); }
+
+  .status-dot {
+    display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    margin-right: 6px; background: var(--muted);
+  }
+  .status-dot.running { background: var(--accent); animation: pulse 1.2s infinite; }
+  .status-dot.done    { background: var(--success); }
+  .status-dot.error   { background: var(--danger); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+  .engine-note {
+    font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 8px;
+    margin-top: 12px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--bg);
+  }
+  .online-dot  { width:8px; height:8px; border-radius:50%; background: var(--success); flex-shrink:0; }
+  .offline-dot { width:8px; height:8px; border-radius:50%; background: var(--danger); flex-shrink:0; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <span class="header-icon">🧲</span>
+  <div>
+    <h1>Embedding Engine</h1>
+    <p>Module 6 — Embedding API (AI Studio / Vertex AI) → Firestore vector store</p>
+  </div>
+  <span class="badge">M6</span>
+</div>
+
+<div class="main">
+
+  <!-- Controls -->
+  <div class="card">
+    <div class="card-title">Index Settings</div>
+    <div class="row">
+      <div>
+        <label>Ministry</label>
+        <select id="ministrySelect"><option value="all">All Ministries</option></select>
+      </div>
+      <div class="checkbox-row" style="margin-bottom:2px">
+        <input type="checkbox" id="forceCheck"/>
+        <span>Force re-index (re-embed already indexed chunks)</span>
+      </div>
+      <div style="margin-left:auto; display:flex; gap:8px; margin-bottom:2px">
+        <button class="btn btn-ghost" id="clearBtn" onclick="clearLog()">Clear</button>
+        <button class="btn btn-danger" id="stopBtn" onclick="stopStream()" disabled>Stop</button>
+        <button class="btn btn-primary" id="startBtn" onclick="startStream()">▶ Start</button>
+      </div>
+    </div>
+
+    <div id="engineStatus" class="engine-note">
+      <div class="online-dot" id="engineDot"></div>
+      <span id="engineStatusText">Checking engine status…</span>
+    </div>
+  </div>
+
+  <!-- Progress + Stats -->
+  <div class="card">
+    <div class="card-title">
+      <span class="status-dot" id="statusDot"></span>
+      Progress
+    </div>
+    <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+    <div class="stats">
+      <div class="stat stat-indexed">
+        <div class="stat-label">Indexed</div>
+        <div class="stat-value" id="statIndexed">—</div>
+      </div>
+      <div class="stat stat-skipped">
+        <div class="stat-label">Skipped</div>
+        <div class="stat-value" id="statSkipped">—</div>
+      </div>
+      <div class="stat stat-failed">
+        <div class="stat-label">Failed</div>
+        <div class="stat-value" id="statFailed">—</div>
+      </div>
+      <div class="stat stat-total">
+        <div class="stat-label">Total Chunks</div>
+        <div class="stat-value" id="statTotal">—</div>
+      </div>
+      <div class="stat stat-time">
+        <div class="stat-label">Time</div>
+        <div class="stat-value" id="statTime">—</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live log -->
+  <div class="card">
+    <div class="card-title">Live Log</div>
+    <div class="log-wrap" id="logWrap"></div>
+  </div>
+
+</div>
+
+<script>
+let evtSource = null;
+let totalFiles = 0;
+let doneFiles = 0;
+let runningTotals = {indexed: 0, skipped: 0, failed: 0, chunks: 0};
+let startTime = null;
+
+// Load ministry list
+async function loadMinistries() {
+  try {
+    const res = await fetch('/embed/ministries');
+    const ministries = await res.json();
+    const sel = document.getElementById('ministrySelect');
+    ministries.forEach(m => {
+      const opt = document.createElement('option');
+      opt.value = m; opt.textContent = m;
+      sel.appendChild(opt);
+    });
+  } catch(e) { console.warn('Could not load ministries', e); }
+}
+
+// Check engine online status
+async function checkEngineStatus() {
+  try {
+    const res = await fetch('/health');
+    const data = await res.json();
+    const online = data.embedding_api === 'connected' && data.firestore === 'connected';
+    document.getElementById('engineDot').className = online ? 'online-dot' : 'offline-dot';
+    document.getElementById('engineStatusText').textContent = online
+      ? `Embedding API: connected  |  Firestore: ${data.firestore}  |  Project: ${data.gcp_project}`
+      : `Embedding API: ${data.embedding_api || 'unavailable'}  |  Firestore: ${data.firestore}  |  Some features may be unavailable`;
+  } catch(e) {
+    document.getElementById('engineStatusText').textContent = 'Could not reach server';
+  }
+}
+
+function log(msg, cls='log-entry') {
+  const wrap = document.getElementById('logWrap');
+  const el = document.createElement('div');
+  el.className = cls;
+  el.textContent = `[${new Date().toLocaleTimeString()}]  ${msg}`;
+  wrap.appendChild(el);
+  wrap.scrollTop = wrap.scrollHeight;
+}
+
+function clearLog() {
+  document.getElementById('logWrap').innerHTML = '';
+  ['statIndexed','statSkipped','statFailed','statTotal','statTime'].forEach(id => {
+    document.getElementById(id).textContent = '—';
+  });
+  document.getElementById('progressBar').style.width = '0%';
+  document.getElementById('statusDot').className = 'status-dot';
+}
+
+function setStats(indexed, skipped, failed, total, secs) {
+  document.getElementById('statIndexed').textContent = indexed.toLocaleString();
+  document.getElementById('statSkipped').textContent = skipped.toLocaleString();
+  document.getElementById('statFailed').textContent  = failed.toLocaleString();
+  document.getElementById('statTotal').textContent   = total.toLocaleString();
+  document.getElementById('statTime').textContent    = secs != null ? `${secs}s` : '—';
+}
+
+function stopStream() {
+  if (evtSource) { evtSource.close(); evtSource = null; }
+  log('Stopped by user.', 'log-error');
+  document.getElementById('statusDot').className = 'status-dot error';
+  document.getElementById('startBtn').disabled = false;
+  document.getElementById('stopBtn').disabled  = true;
+}
+
+function startStream() {
+  if (evtSource) evtSource.close();
+  const ministry = document.getElementById('ministrySelect').value;
+  const force    = document.getElementById('forceCheck').checked;
+  const url      = `/embed/ui/stream?ministry_name=${encodeURIComponent(ministry)}&force=${force}`;
+
+  // Reset state
+  totalFiles = 0; doneFiles = 0;
+  runningTotals = {indexed:0, skipped:0, failed:0, chunks:0};
+  startTime = Date.now();
+  clearLog();
+
+  document.getElementById('startBtn').disabled = true;
+  document.getElementById('stopBtn').disabled  = false;
+  document.getElementById('statusDot').className = 'status-dot running';
+
+  evtSource = new EventSource(url);
+
+  evtSource.onmessage = (e) => {
+    const ev = JSON.parse(e.data);
+
+    if (ev.type === 'start' || ev.type === 'start_all') {
+      totalFiles = ev.total_files || ev.total_ministries || 0;
+      const label = ev.type === 'start_all' ? `All ministries (${totalFiles} total)` : ev.ministry;
+      log(`▶ Starting: ${label}  |  engine online: ${ev.online}`,
+          ev.online ? 'log-start' : 'log-offline');
+
+    } else if (ev.type === 'file_start') {
+      log(`  ⏳ ${ev.file}`);
+
+    } else if (ev.type === 'file_done') {
+      doneFiles++;
+      if (totalFiles > 0) document.getElementById('progressBar').style.width = `${Math.round(doneFiles/totalFiles*100)}%`;
+      runningTotals.indexed += ev.indexed || 0;
+      runningTotals.skipped += ev.skipped || 0;
+      runningTotals.failed  += ev.failed  || 0;
+      runningTotals.chunks  += ev.total_chunks || 0;
+      const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+      setStats(runningTotals.indexed, runningTotals.skipped, runningTotals.failed, runningTotals.chunks, elapsed);
+      const icon = ev.failed > 0 ? '⚠' : ev.skipped === ev.total_chunks ? '↩' : '✓';
+      log(`  ${icon} ${ev.file}  →  indexed:${ev.indexed}  skipped:${ev.skipped}  failed:${ev.failed}  (${ev.duration_seconds}s)`,
+          ev.failed > 0 ? 'log-error' : ev.skipped === ev.total_chunks ? 'log-skip' : 'log-file-done');
+      if (ev.warnings && ev.warnings.length) ev.warnings.forEach(w => log(`     ⚠ ${w}`, 'log-error'));
+
+    } else if (ev.type === 'done' || ev.type === 'all_done') {
+      document.getElementById('progressBar').style.width = '100%';
+      document.getElementById('statusDot').className = 'status-dot done';
+      document.getElementById('startBtn').disabled = false;
+      document.getElementById('stopBtn').disabled  = true;
+      if (ev.type === 'done') {
+        setStats(ev.indexed, ev.skipped, ev.failed, ev.total_chunks, ev.duration_seconds);
+        log(`✅ Done — ${ev.total_chunks} chunks  indexed:${ev.indexed}  skipped:${ev.skipped}  failed:${ev.failed}  (${ev.duration_seconds}s)`, 'log-done');
+      } else {
+        const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+        log(`✅ All ministries done — total indexed:${runningTotals.indexed}  skipped:${runningTotals.skipped}  failed:${runningTotals.failed}  (${elapsed}s)`, 'log-done');
+      }
+      if (evtSource) { evtSource.close(); evtSource = null; }
+
+    } else if (ev.type === 'error') {
+      log(`✗ ${ev.file || '?'}: ${ev.error}`, 'log-error');
+    }
+  };
+
+  evtSource.onerror = () => {
+    log('Stream connection closed.', 'log-error');
+    document.getElementById('statusDot').className = 'status-dot error';
+    document.getElementById('startBtn').disabled = false;
+    document.getElementById('stopBtn').disabled  = true;
+    if (evtSource) { evtSource.close(); evtSource = null; }
+  };
+}
+
+loadMinistries();
+checkEngineStatus();
+</script>
+</body>
+</html>

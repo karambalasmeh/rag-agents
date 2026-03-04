@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Search — Government Tower</title>
+<style>
+  :root {
+    --bg: #0f1117; --surface: #1a1d27; --border: #2a2d3d;
+    --accent: #4f8ef7; --accent2: #7c3aed; --text: #e2e8f0;
+    --muted: #64748b; --success: #22c55e; --warn: #f59e0b;
+    --danger: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; }
+
+  .header {
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 18px 32px; display: flex; align-items: center; gap: 14px;
+  }
+  .header-icon { font-size: 28px; }
+  .header h1 { font-size: 20px; font-weight: 700; }
+  .header p  { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .badge {
+    margin-left: auto; font-size: 11px; padding: 3px 10px;
+    border-radius: 20px; font-weight: 600;
+    background: #22c55e22; color: var(--success); border: 1px solid #22c55e44;
+  }
+  .badge.offline { background: #ef444422; color: var(--danger); border-color: #ef444444; }
+
+  .main { max-width: 980px; margin: 32px auto; padding: 0 24px; }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 24px; margin-bottom: 20px;
+  }
+  .card-title {
+    font-size: 12px; font-weight: 600; color: var(--muted);
+    text-transform: uppercase; letter-spacing: .06em; margin-bottom: 16px;
+  }
+
+  /* Search bar */
+  .search-row { display: flex; gap: 10px; align-items: stretch; }
+  .search-input-wrap { flex: 1; position: relative; }
+  .search-input-wrap .icon {
+    position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+    font-size: 16px; color: var(--muted); pointer-events: none;
+  }
+  #q {
+    width: 100%; background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); border-radius: 10px; padding: 12px 14px 12px 42px;
+    font-size: 15px; outline: none; transition: border-color .2s;
+  }
+  #q:focus { border-color: var(--accent); }
+  #q::placeholder { color: var(--muted); }
+
+  .filters { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .filters label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 5px; }
+  .filters select {
+    background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    border-radius: 8px; padding: 8px 12px; font-size: 13px; outline: none;
+    min-width: 170px; transition: border-color .2s;
+  }
+  .filters select:focus { border-color: var(--accent); }
+
+  .filter-group { display: flex; flex-direction: column; }
+
+  .opt-row { display: flex; gap: 16px; margin-top: 12px; align-items: center; flex-wrap: wrap; }
+  .opt-row label { font-size: 13px; color: var(--muted); }
+  .opt-row input[type=number] {
+    width: 72px; background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); border-radius: 8px; padding: 7px 10px; font-size: 13px; outline: none;
+  }
+  .checkbox-row { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+  .checkbox-row input { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
+  .checkbox-row span { font-size: 13px; color: var(--text); }
+
+  .btn {
+    border: none; border-radius: 10px; padding: 12px 28px; font-size: 14px;
+    font-weight: 600; cursor: pointer; transition: opacity .2s, transform .1s;
+    white-space: nowrap;
+  }
+  .btn:active  { transform: scale(.97); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-ghost   { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+
+  /* Status bar */
+  .status-bar {
+    font-size: 13px; color: var(--muted); padding: 10px 0;
+    display: flex; align-items: center; gap: 8px; min-height: 36px;
+  }
+  .spinner {
+    width: 14px; height: 14px; border: 2px solid var(--border);
+    border-top-color: var(--accent); border-radius: 50%;
+    animation: spin .6s linear infinite; display: none;
+  }
+  .spinner.active { display: block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Results */
+  #results { display: flex; flex-direction: column; gap: 14px; }
+
+  .result-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; overflow: hidden;
+    transition: border-color .15s;
+  }
+  .result-card:hover { border-color: var(--accent); }
+
+  .result-header {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 16px 20px 0;
+  }
+  .rank-badge {
+    min-width: 28px; height: 28px; border-radius: 8px;
+    background: var(--accent); color: #fff;
+    font-size: 12px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; margin-top: 2px;
+  }
+  .result-meta { flex: 1; min-width: 0; }
+  .result-title {
+    font-size: 15px; font-weight: 600; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .result-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .pill {
+    font-size: 11px; padding: 2px 9px; border-radius: 20px; font-weight: 500;
+    border: 1px solid var(--border);
+  }
+  .pill-ministry  { background: #4f8ef711; color: var(--accent); border-color: #4f8ef733; }
+  .pill-lang      { background: #7c3aed11; color: #a78bfa;       border-color: #7c3aed33; }
+  .pill-type      { background: #f59e0b11; color: var(--warn);   border-color: #f59e0b33; }
+  .score-badge {
+    font-size: 12px; font-weight: 700; padding: 4px 10px;
+    border-radius: 8px; flex-shrink: 0;
+  }
+  .score-high   { background: #22c55e22; color: var(--success); }
+  .score-medium { background: #f59e0b22; color: var(--warn); }
+  .score-low    { background: #ef444422; color: var(--danger); }
+
+  .breadcrumb {
+    font-size: 11px; color: var(--muted); padding: 6px 20px 0 60px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .breadcrumb span + span::before { content: " › "; }
+
+  .result-body { padding: 12px 20px 16px 60px; }
+  .chunk-text {
+    font-size: 14px; line-height: 1.7; color: var(--text);
+    white-space: pre-wrap; word-break: break-word;
+    max-height: 200px; overflow: hidden;
+    mask-image: linear-gradient(to bottom, black 60%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, black 60%, transparent 100%);
+  }
+  .chunk-text.expanded {
+    max-height: none;
+    mask-image: none; -webkit-mask-image: none;
+  }
+
+  .context-toggle {
+    margin-top: 10px; font-size: 12px; color: var(--accent);
+    cursor: pointer; user-select: none; display: inline-flex; align-items: center; gap: 4px;
+  }
+  .context-toggle:hover { text-decoration: underline; }
+
+  .context-block {
+    margin-top: 10px; padding: 10px 14px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; font-size: 13px; color: var(--muted); line-height: 1.6;
+    display: none; white-space: pre-wrap; word-break: break-word;
+  }
+  .context-label { font-size: 11px; font-weight: 600; text-transform: uppercase;
+                   letter-spacing: .05em; margin-bottom: 6px; }
+
+  .result-footer {
+    border-top: 1px solid var(--border); padding: 8px 20px 8px 60px;
+    font-size: 11px; color: var(--muted);
+    display: flex; gap: 16px; flex-wrap: wrap;
+  }
+  .result-footer span { display: flex; align-items: center; gap: 4px; }
+
+  /* Empty / error states */
+  .empty-state {
+    text-align: center; padding: 60px 20px;
+    color: var(--muted); font-size: 14px;
+  }
+  .empty-state .icon { font-size: 40px; margin-bottom: 12px; }
+  .error-msg {
+    background: #ef444411; border: 1px solid #ef444433;
+    border-radius: 10px; padding: 14px 18px;
+    color: var(--danger); font-size: 13px;
+  }
+
+  /* Responsive */
+  @media (max-width: 600px) {
+    .header { padding: 14px 16px; }
+    .main   { padding: 0 12px; margin-top: 20px; }
+    .result-body  { padding-left: 20px; }
+    .breadcrumb   { padding-left: 20px; }
+    .result-footer { padding-left: 20px; }
+    .search-row { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-icon">🔍</div>
+  <div>
+    <h1>Knowledge Search</h1>
+    <p>Module 7 — Semantic retrieval over all ministry knowledge chunks</p>
+  </div>
+  <div class="badge" id="statusBadge">Checking…</div>
+</div>
+
+<div class="main">
+
+  <!-- Search box -->
+  <div class="card">
+    <div class="card-title">Search Query</div>
+    <div class="search-row">
+      <div class="search-input-wrap">
+        <span class="icon">🔍</span>
+        <input id="q" type="text" placeholder="Ask a question in Arabic or English…" autocomplete="off"/>
+      </div>
+      <button class="btn btn-primary" id="searchBtn" onclick="runSearch()">Search</button>
+      <button class="btn btn-ghost" onclick="clearResults()">Clear</button>
+    </div>
+
+    <div class="filters">
+      <div class="filter-group">
+        <label>Ministry</label>
+        <select id="ministry">
+          <option value="">All ministries</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Language</label>
+        <select id="language">
+          <option value="">Any language</option>
+          <option value="ar">Arabic (ar)</option>
+          <option value="en">English (en)</option>
+          <option value="mixed">Mixed</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Document type</label>
+        <select id="docType">
+          <option value="">Any type</option>
+          <option value="content">Content</option>
+          <option value="use_case">Use Case</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="opt-row">
+      <div>
+        <label>Top K results</label>
+        <input type="number" id="topK" value="10" min="1" max="50"/>
+      </div>
+      <label class="checkbox-row">
+        <input type="checkbox" id="includeCtx" checked/>
+        <span>Include adjacent-chunk context</span>
+      </label>
+    </div>
+  </div>
+
+  <!-- Status bar -->
+  <div class="status-bar" id="statusBar">
+    <div class="spinner" id="spinner"></div>
+    <span id="statusText">Enter a query above and press Search.</span>
+  </div>
+
+  <!-- Results -->
+  <div id="results"></div>
+
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+// ── Load ministries ─────────────────────────────────────────────────────────
+async function loadMinistries() {
+  try {
+    const data = await fetch('/search/ministries').then(r => r.json());
+    const sel = $('ministry');
+    data.forEach(name => {
+      const opt = document.createElement('option');
+      opt.value = name;
+      opt.textContent = name.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+      sel.appendChild(opt);
+    });
+  } catch(e) { /* silently ignore */ }
+}
+
+// ── Health check ─────────────────────────────────────────────────────────────
+async function checkHealth() {
+  try {
+    const h = await fetch('/health').then(r => r.json());
+    const online = h.embedding_api === 'connected' && h.firestore === 'connected';
+    const badge = $('statusBadge');
+    badge.textContent = online ? '● Online' : '⚠ Partial';
+    badge.className = 'badge' + (online ? '' : ' offline');
+  } catch(e) {
+    $('statusBadge').textContent = '✕ Offline';
+    $('statusBadge').className = 'badge offline';
+  }
+}
+
+// ── Score helpers ─────────────────────────────────────────────────────────────
+function scoreClass(s) {
+  return s >= 0.75 ? 'score-high' : s >= 0.5 ? 'score-medium' : 'score-low';
+}
+function scoreLabel(s) { return (s * 100).toFixed(1) + '%'; }
+
+// ── Render one result card ────────────────────────────────────────────────────
+function renderResult(r) {
+  const div = document.createElement('div');
+  div.className = 'result-card';
+
+  const breadcrumb = (r.heading_breadcrumb || []).length
+    ? `<div class="breadcrumb">${r.heading_breadcrumb.map(b => `<span>${b}</span>`).join('')}</div>`
+    : '';
+
+  const prevHtml = r.context_prev
+    ? `<div class="context-block" id="prev-${r.chunk_id}">
+         <div class="context-label" style="color:var(--muted)">◀ Previous chunk</div>
+         ${r.context_prev}
+       </div>` : '';
+  const nextHtml = r.context_next
+    ? `<div class="context-block" id="next-${r.chunk_id}">
+         <div class="context-label" style="color:var(--muted)">▶ Next chunk</div>
+         ${r.context_next}
+       </div>` : '';
+  const ctxToggle = (r.context_prev || r.context_next)
+    ? `<span class="context-toggle" onclick="toggleContext('${r.chunk_id}')">▿ Show context</span>`
+    : '';
+
+  div.innerHTML = `
+    <div class="result-header">
+      <div class="rank-badge">${r.rank}</div>
+      <div class="result-meta">
+        <div class="result-title">${r.document_title || r.doc_id}</div>
+        <div class="result-pills">
+          <span class="pill pill-ministry">${r.ministry || r.ministry_slug}</span>
+          <span class="pill pill-lang">${r.language}</span>
+          <span class="pill pill-type">${r.document_type}</span>
+          ${r.section_label ? `<span class="pill">${r.section_label}</span>` : ''}
+        </div>
+      </div>
+      <div class="score-badge ${scoreClass(r.score)}">${scoreLabel(r.score)}</div>
+    </div>
+    ${breadcrumb}
+    <div class="result-body">
+      <div class="chunk-text" id="text-${r.chunk_id}">${r.text}</div>
+      <span class="context-toggle" onclick="toggleExpand('${r.chunk_id}')" style="margin-top:8px">▿ Expand</span>
+      ${prevHtml}${nextHtml}
+      ${ctxToggle}
+    </div>
+    <div class="result-footer">
+      <span>📄 chunk ${r.chunk_number}/${r.total_chunks}</span>
+      <span>🔤 ${r.token_count} tokens</span>
+      <span title="${r.source_path}">📁 ${r.source_path.split(/[/\\]/).pop()}</span>
+      <span>🆔 ${r.chunk_id}</span>
+    </div>`;
+  return div;
+}
+
+function toggleExpand(id) {
+  const el = document.getElementById('text-' + id);
+  el.classList.toggle('expanded');
+}
+function toggleContext(id) {
+  ['prev-', 'next-'].forEach(prefix => {
+    const el = document.getElementById(prefix + id);
+    if (el) el.style.display = el.style.display === 'block' ? 'none' : 'block';
+  });
+}
+
+// ── Main search ───────────────────────────────────────────────────────────────
+let _es = null;
+
+function clearResults() {
+  if (_es) { _es.close(); _es = null; }
+  $('results').innerHTML = '';
+  setStatus('', false);
+}
+
+function setStatus(msg, loading) {
+  $('statusText').textContent = msg;
+  $('spinner').className = 'spinner' + (loading ? ' active' : '');
+}
+
+function runSearch() {
+  if (_es) { _es.close(); _es = null; }
+
+  const q = $('q').value.trim();
+  if (!q) { setStatus('Please enter a query.', false); return; }
+
+  const params = new URLSearchParams({
+    q,
+    ministry:      $('ministry').value,
+    language:      $('language').value,
+    document_type: $('docType').value,
+    top_k:         $('topK').value,
+    context:       $('includeCtx').checked ? 'true' : 'false',
+  });
+
+  $('results').innerHTML = '';
+  $('searchBtn').disabled = true;
+  setStatus('Embedding query…', true);
+
+  let resultCount = 0;
+  const container = $('results');
+
+  _es = new EventSource(`/search/ui/stream?${params}`);
+
+  _es.onmessage = e => {
+    const ev = JSON.parse(e.data);
+
+    if (ev.type === 'start') {
+      setStatus(ev.online ? 'Searching…' : '⚠ Engine offline', ev.online);
+      if (!ev.online) {
+        container.innerHTML = `<div class="error-msg">Search engine is offline. Check that Firestore and the embedding API are reachable.</div>`;
+        finish();
+      }
+    }
+    else if (ev.type === 'result') {
+      resultCount++;
+      container.appendChild(renderResult(ev));
+    }
+    else if (ev.type === 'done') {
+      if (resultCount === 0) {
+        container.innerHTML = `<div class="empty-state"><div class="icon">🔍</div>No results found for "<strong>${q}</strong>". Try a broader query or different filters.</div>`;
+      }
+      const dur = ev.duration_seconds ? ` (${ev.duration_seconds}s)` : '';
+      const warns = (ev.warnings || []).length ? ` • ⚠ ${ev.warnings.join(', ')}` : '';
+      setStatus(`${resultCount} result${resultCount !== 1 ? 's' : ''} found${dur}${warns}`, false);
+      finish();
+    }
+    else if (ev.type === 'error') {
+      container.innerHTML = `<div class="error-msg">⚠ ${ev.error}</div>`;
+      setStatus('Search failed.', false);
+      finish();
+    }
+  };
+
+  _es.onerror = () => {
+    setStatus('Connection lost.', false);
+    finish();
+  };
+
+  function finish() {
+    if (_es) { _es.close(); _es = null; }
+    $('searchBtn').disabled = false;
+  }
+}
+
+// Enter key submits
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') runSearch(); });
+
+// Init
+loadMinistries();
+checkHealth();
+</script>
+</body>
+</html>
